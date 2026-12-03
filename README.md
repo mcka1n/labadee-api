@@ -7,7 +7,7 @@ I started this small project while I was visiting this beautiful beach in Haiti,
 I got inspired by the warm blue waters, the hundreds of *events* and tours near
 the beach and of course by the friendly people from the flea markets.
 
-The maintained local stack uses Rails 8.1.4.1, Ruby 3.4.12, Mongoid 9.1.1,
+The maintained local stack uses Rails 8.1.4.1, Ruby 3.4.13, Mongoid 9.1.1,
 and MongoDB 8.0.34. MongoDB is the only database; Active Record and unused
 Rails storage, frontend, and SQL-backed job/cache systems are not enabled.
 
@@ -22,7 +22,7 @@ bin/configure
 This uses the Ruby already installed on macOS. If Ruby is unavailable, use:
 
 ```sh
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/app" -w /app ruby:3.4.12-slim ruby bin/configure
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/app" -w /app ruby:3.4.13-slim ruby bin/configure
 ```
 
 The command creates `.env` with a random `SECRET_KEY_BASE` and `SEED_PASSWORD`.
