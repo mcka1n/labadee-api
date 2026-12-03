@@ -11,7 +11,7 @@ gem 'rack-cors', '3.0.0', require: 'rack/cors'
 gem 'puma', '8.1.3'
 
 group :development, :test do
-  gem 'brakeman', '8.1.0', require: false
+  gem 'brakeman', '8.1.1', require: false
   gem 'bundler-audit', '0.9.3', require: false
 end
 
