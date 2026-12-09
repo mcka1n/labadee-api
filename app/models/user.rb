@@ -1,3 +1,5 @@
+require 'securerandom'
+
 class User
   include Mongoid::Document
   # Include default devise modules. Others available are:
@@ -41,8 +43,25 @@ class User
   index({ email: 1 }, { unique: true })
   index({ token: 1 })
 
+  before_create :generate_token
+
+  def ensure_token!
+    return token if token.present?
+
+    # Initialize legacy users atomically, so concurrent sign-ins share one token.
+    self.class.collection.find(_id: id, token: { '$in' => [nil, ''] })
+      .update_one('$set' => { token: SecureRandom.hex(32) })
+    reload.token
+  end
+
   def assign_fresh_token!
-    self.token = Devise.friendly_token
+    self.token = SecureRandom.hex(32)
     self.save!
+  end
+
+  private
+
+  def generate_token
+    self.token = SecureRandom.hex(32) if token.blank?
   end
 end
