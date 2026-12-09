@@ -122,6 +122,12 @@ URIs must reference different development and test databases. Compose supplies
 these URIs automatically. Deployment hosting, TLS, and production operations
 remain outside this local setup.
 
+## Working with coding agents
+
+Project guidance lives in [AGENTS.md](AGENTS.md). See the
+[agent development guide](docs/agent-development.md) for task briefs, review
+boundaries, and isolated verification commands.
+
 ## Upgrade history and recovery
 
 The [execution record](docs/upgrade/README.md) documents the tested Rails, Ruby,
