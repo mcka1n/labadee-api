@@ -7,7 +7,6 @@ begin
     file.puts "SECRET_KEY_BASE=#{SecureRandom.hex(64)}"
     file.puts 'SEED_EMAIL=developer@example.test'
     file.puts "SEED_PASSWORD=#{SecureRandom.hex(16)}"
-    file.puts 'SEED_CLIENT_NAME=local-development'
   end
 rescue Errno::EEXIST
   abort '.env already exists; keeping its credentials. Edit it directly if needed.'

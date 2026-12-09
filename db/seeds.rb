@@ -11,10 +11,6 @@ if user.new_record?
   user.save!
 end
 
-client = Client.find_or_initialize_by(name: ENV.fetch('SEED_CLIENT_NAME', 'local-development'))
-if client.new_record?
-  client.description = 'Local development client'
-  client.save!
-end
+user.ensure_token!
 
-puts "Development user #{user.email} and client #{client.name} are ready."
+puts "Development user #{user.email} is ready. Sign in to retrieve the API token."
