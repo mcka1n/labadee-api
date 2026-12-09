@@ -1,6 +1,10 @@
 class ApplicationController < ActionController::API
   before_action :authenticate_user_with_token
 
+  rescue_from ActionController::ParameterMissing do |error|
+    render json: { message: "Missing required parameter: #{error.param}" }, status: :bad_request
+  end
+
   respond_to :json
 
   protected

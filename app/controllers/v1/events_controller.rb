@@ -46,8 +46,8 @@ module V1
     end
 
     def event_params
-      params.require(:event).permit(:name, :description, :address, :zip, :country,
-        :start_date, :end_date, :category, :hide, :rank, coordinates: [])
+      params.expect(event: [:name, :description, :address, :zip, :country,
+        :start_date, :end_date, :category, :hide, :rank, coordinates: []])
     end
   end
 end

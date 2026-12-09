@@ -115,4 +115,14 @@ class AuthenticationTest < ApiTest
     assert_json_response 200
   end
 
+  test 'missing and malformed registration and event envelopes return JSON errors' do
+    [{}, { user: 'invalid' }, { user: [{ email: 'new@example.test' }] }].each do |payload|
+      json_request :post, '/v1/users', payload, token: nil
+      assert_json_response 400
+      assert_equal({ 'message' => 'Missing required parameter: user' }, json)
+    end
+    json_request :post, '/v1/events', event: 'invalid'
+    assert_json_response 400
+    assert_equal({ 'message' => 'Missing required parameter: event' }, json)
+  end
 end

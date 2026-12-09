@@ -18,8 +18,7 @@ module V1
     private
 
     def user_params
-      #Todo: add username
-      params.require(:user).permit(:email, :password)
+      params.expect(user: [:email, :password])
     end
 
     def prevent_token_caching
