@@ -1,0 +1,443 @@
+openapi: 3.0.4
+info:
+  title: Labadee Events API
+  version: '1.0.0'
+  description: |
+    Register or sign in to receive one opaque, non-expiring token per user.
+    Sign-in keeps the same token. Send it as Authorization: Bearer <token>
+    on every event and attendee request. Client keys and query tokens are ignored.
+    Event and attendee creation retain the v1 success status of 200.
+    Lists are unpaginated. All authenticated users can read all events and attendees;
+    only an event's owner can update or delete it. The hide field does not restrict access.
+servers:
+  - url: /
+    description: Current API server
+security:
+  - bearerAuth: []
+tags:
+  - name: Authentication
+  - name: Events
+  - name: Attendees
+paths:
+  /v1/users:
+    post:
+      tags: [Authentication]
+      operationId: registerUser
+      summary: Register a user
+      description: Creates the user and a token. The token cannot be supplied by the caller.
+      security: []
+      requestBody:
+        $ref: '#/components/requestBodies/Credentials'
+      responses:
+        '201':
+          description: User created. Save auth_token for subsequent requests.
+          headers:
+            Cache-Control:
+              schema: { type: string, example: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/MissingParameter'
+        '422':
+          $ref: '#/components/responses/ValidationErrors'
+  /v1/users/sign_in:
+    post:
+      tags: [Authentication]
+      operationId: signIn
+      summary: Retrieve a user's token
+      description: |
+        Returns the existing token without rotating it. A legacy user without a token
+        receives one on the first successful sign-in. This does not establish cookie
+        authentication for resource requests.
+      security: []
+      requestBody:
+        $ref: '#/components/requestBodies/Credentials'
+      responses:
+        '200':
+          description: Credentials accepted; token remains valid until explicitly replaced.
+          headers:
+            Cache-Control:
+              schema: { type: string, example: no-store }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/TokenResponse'
+                  - type: object
+                    required: [success]
+                    properties:
+                      success: { type: boolean, enum: [true] }
+        '401':
+          description: Unknown email, incorrect password, or non-scalar credential values.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginFailure'
+              example: { success: false, message: Error with your login or password }
+        '422':
+          description: The user object is missing, empty, or not an object.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginFailure'
+              example: { success: false, message: missing user parameter }
+  /v1/events:
+    get:
+      tags: [Events]
+      operationId: listEvents
+      summary: List all events
+      description: Returns an unpaginated array, including other users' and hidden events. No filters are implemented.
+      responses:
+        '200':
+          description: Events, or an empty array when none exist.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Event'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Events]
+      operationId: createEvent
+      summary: Create an event owned by the authenticated user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event]
+              properties:
+                event:
+                  allOf:
+                    - $ref: '#/components/schemas/EventInput'
+                    - type: object
+                      required: [name]
+            example: { event: { name: Beach gathering, description: Meet by the water } }
+      responses:
+        '200':
+          $ref: '#/components/responses/Event'
+        '400':
+          $ref: '#/components/responses/MissingParameter'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationErrors'
+  /v1/events/{id}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      tags: [Events]
+      operationId: getEvent
+      summary: Read an event and its attendees
+      responses:
+        '200':
+          $ref: '#/components/responses/Event'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Events]
+      operationId: replaceEventFields
+      summary: Update event fields (owner only)
+      description: Updates supplied fields; omitted fields retain their current values.
+      requestBody:
+        $ref: '#/components/requestBodies/EventUpdate'
+      responses:
+        '200':
+          $ref: '#/components/responses/Event'
+        '400':
+          $ref: '#/components/responses/MissingParameter'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationErrors'
+    patch:
+      tags: [Events]
+      operationId: updateEvent
+      summary: Update event fields (owner only)
+      requestBody:
+        $ref: '#/components/requestBodies/EventUpdate'
+      responses:
+        '200':
+          $ref: '#/components/responses/Event'
+        '400':
+          $ref: '#/components/responses/MissingParameter'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationErrors'
+    delete:
+      tags: [Events]
+      operationId: deleteEvent
+      summary: Delete an event and its attendance records (owner only)
+      responses:
+        '204':
+          description: Deleted. The response has no body.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/events/{event_id}/attendees:
+    parameters:
+      - $ref: '#/components/parameters/ParentEventId'
+    get:
+      tags: [Attendees]
+      operationId: listAttendees
+      summary: List an event's attendees
+      responses:
+        '200':
+          description: Attendance records, or an empty array when none exist.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Attendee'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Event ID is missing from the database or malformed. Returns an empty array.
+          content:
+            application/json:
+              schema: { type: array, maxItems: 0, items: {} }
+              example: []
+    post:
+      tags: [Attendees]
+      operationId: attendEvent
+      summary: Register the authenticated user as an attendee
+      description: |
+        No request body is required. Any supplied user_id, event_id, or status is ignored.
+        A user can attend an event only once.
+      responses:
+        '200':
+          description: Attendance created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attendee'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationErrors'
+  /v1/events/{event_id}/attendees/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ParentEventId'
+      - name: id
+        in: path
+        required: true
+        description: Attendance record ID, scoped to the event in this URL.
+        schema:
+          $ref: '#/components/schemas/Id'
+    get:
+      tags: [Attendees]
+      operationId: getAttendee
+      summary: Read an event's attendance record
+      responses:
+        '200':
+          description: Attendance record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attendee'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        Opaque, non-expiring user token from registration or sign-in. Enter the token
+        alone; Swagger UI adds the Bearer prefix. Use HTTPS outside local development.
+  parameters:
+    EventId:
+      name: id
+      in: path
+      required: true
+      description: Event ID.
+      schema:
+        $ref: '#/components/schemas/Id'
+    ParentEventId:
+      name: event_id
+      in: path
+      required: true
+      description: Parent event ID.
+      schema:
+        $ref: '#/components/schemas/Id'
+  requestBodies:
+    Credentials:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [user]
+            properties:
+              user:
+                type: object
+                required: [email, password]
+                properties:
+                  email: { type: string, format: email, example: person@example.test }
+                  password:
+                    type: string
+                    format: password
+                    description: Registration requires 6–128 characters; sign-in uses the existing password.
+                    example: example-password-42
+    EventUpdate:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [event]
+            properties:
+              event:
+                $ref: '#/components/schemas/EventInput'
+          example: { event: { description: Meet at the north entrance } }
+  schemas:
+    Id:
+      type: string
+      pattern: '^[0-9a-fA-F]{24}$'
+      example: '507f1f77bcf86cd799439011'
+    TokenResponse:
+      type: object
+      required: [auth_token, email]
+      properties:
+        auth_token:
+          type: string
+          description: Treat as a password. Existing tokens may differ in length and format from newly generated ones.
+          example: example-token-replace-with-the-value-from-sign-in
+        email: { type: string, format: email, example: person@example.test }
+    LoginFailure:
+      type: object
+      required: [success, message]
+      properties:
+        success: { type: boolean, enum: [false] }
+        message: { type: string }
+    EventInput:
+      type: object
+      minProperties: 1
+      description: |
+        Writable event fields. On creation name is required and globally unique.
+        IDs, ownership, timestamps, and attendees cannot be assigned here.
+        Address changes may trigger geocoding and replace coordinates.
+      properties:
+        name: { type: string, description: Nonblank and globally unique., example: Beach gathering }
+        description: { type: string, nullable: true }
+        address: { type: string, nullable: true }
+        zip: { type: string, nullable: true }
+        country: { type: string, nullable: true }
+        start_date: { type: string, format: date-time, nullable: true }
+        end_date: { type: string, format: date-time, nullable: true }
+        category: { type: string, nullable: true }
+        hide: { type: boolean, nullable: true, default: false, description: Metadata only; does not hide the event from API readers. }
+        rank: { type: number, format: double, nullable: true, default: 0.0 }
+        coordinates:
+          type: array
+          nullable: true
+          description: Longitude followed by latitude. Geocoding may replace this value.
+          items: { type: number, format: double }
+          example: [13.405, 52.52]
+    Event:
+      allOf:
+        - $ref: '#/components/schemas/EventInput'
+        - type: object
+          required: [id, user_id, name, description, address, zip, country, start_date, end_date, category, hide, rank, coordinates, attendees, created_at, updated_at]
+          properties:
+            id:
+              $ref: '#/components/schemas/Id'
+            user_id:
+              $ref: '#/components/schemas/Id'
+            attendees:
+              type: array
+              items:
+                $ref: '#/components/schemas/Attendee'
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    Attendee:
+      type: object
+      required: [id, user_id, event_id, status, created_at, updated_at]
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        user_id:
+          $ref: '#/components/schemas/Id'
+        event_id:
+          $ref: '#/components/schemas/Id'
+        status: { type: string, nullable: true, description: Null when created through this API. }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    ValidationErrors:
+      type: object
+      additionalProperties:
+        type: array
+        items: { type: string }
+      example: { name: ["can't be blank"] }
+  responses:
+    Event:
+      description: Event, including its attendance records.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Event'
+    Unauthorized:
+      description: Bearer token is missing, malformed, or invalid. Query parameters and cookies do not authenticate.
+      headers:
+        WWW-Authenticate:
+          schema: { type: string, example: 'Bearer realm="Labadee API"' }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example: { message: Invalid token }
+    Forbidden:
+      description: Authenticated user does not own this event.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example: { message: Forbidden }
+    NotFound:
+      description: Record is missing, its ID is malformed, or the attendee belongs to a different event.
+      content:
+        application/json:
+          schema: { type: object, maxProperties: 0 }
+          example: {}
+    MissingParameter:
+      description: Required JSON envelope is missing, empty, or not an object.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Message'
+          example: { message: 'Missing required parameter: event' }
+    ValidationErrors:
+      description: Validation failed. Errors are keyed by field; duplicate attendance uses event_id.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrors'
