@@ -1,6 +1,13 @@
 require 'test_helper'
 
 class LogFilteringTest < ActiveSupport::TestCase
+  test 'bearer credentials are filtered from logged request headers' do
+    request = ActionDispatch::TestRequest.create('HTTP_AUTHORIZATION' => 'Bearer private-user-token')
+    request.env['action_dispatch.parameter_filter'] = Rails.application.config.filter_parameters
+    assert_equal '[FILTERED]', request.filtered_env['HTTP_AUTHORIZATION']
+    refute_includes request.filtered_env.inspect, 'private-user-token'
+  end
+
   test 'credentials are also filtered from logged query strings' do
     request = ActionDispatch::TestRequest.create(
       'QUERY_STRING' => 'key=private-client-key&token=private-user-token',

@@ -4,10 +4,10 @@ class EventsTest < ApiTest
   test 'listing and showing events preserve the JSON fields' do
     event = create_event(@user, start_date: DateTime.iso8601('2026-11-09T09:30:00Z'))
     attendee = Attendee.create!(event_id: event.id.to_s, user_id: @user.id.to_s)
-    get api_path('/v1/events')
+    get '/v1/events', headers: api_headers
     assert_json_response 200
     assert_equal 1, json.length
-    get api_path('/v1/events/' + event.id.to_s)
+    get '/v1/events/' + event.id.to_s, headers: api_headers
     assert_json_response 200
     assert_equal %w[id user_id name description address zip country start_date end_date category coordinates rank hide attendees created_at updated_at].sort, json.keys.sort
     assert_equal event.id.to_s, json['id']
@@ -24,7 +24,7 @@ class EventsTest < ApiTest
   end
 
   test 'a missing event returns an empty object and 404' do
-    get api_path('/v1/events/' + BSON::ObjectId.new.to_s)
+    get '/v1/events/' + BSON::ObjectId.new.to_s, headers: api_headers
     assert_json_response 404
     assert_equal({}, json)
   end
@@ -55,7 +55,7 @@ class EventsTest < ApiTest
   test 'event deletion removes dependent attendance' do
     event = create_event(@user)
     Attendee.create!(event_id: event.id.to_s, user_id: @user.id.to_s)
-    delete api_path('/v1/events/' + event.id.to_s)
+    delete '/v1/events/' + event.id.to_s, headers: api_headers
     assert_response 204
     assert_nil Event.where(id: event.id).first
     assert_equal 0, Attendee.count

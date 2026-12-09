@@ -22,6 +22,10 @@
 - Commit, push, open/close/merge PRs, and deploy only when authorized for the
   current task. Honor authorization already given; do not ask for it again.
   If the task requests review first, stop at the agreed review point.
+- For every change or feature, use small commits grouped by logical change or
+  domain. Include relevant tests with implementation changes, keep unrelated
+  concerns separate, and preserve this reviewable commit structure when preparing
+  PRs.
 - Avoid unrelated refactors, dependency upgrades, new infrastructure, or enabling
   SQL, storage, frontend, or job/cache services unless the task calls for them.
 

@@ -6,17 +6,16 @@ class SetupTest < ActiveSupport::TestCase
     with_seed_environment('SEED_PASSWORD' => 'private-seed-password-42') do
       output, = capture_io { load Rails.root.join('db/seeds.rb') }
       user = User.first
-      client = Client.first
       password_hash = user.encrypted_password
-      key = client.key
+      token = user.token
       capture_io { load Rails.root.join('db/seeds.rb') }
       assert_equal 1, User.count
-      assert_equal 1, Client.count
+      assert_equal 0, Client.count
       assert_equal password_hash, user.reload.encrypted_password
-      assert_equal key, client.reload.key
+      assert_equal token, user.reload.token
       assert user.valid_password?('private-seed-password-42')
       refute_includes output, 'private-seed-password-42'
-      refute_includes output, key
+      refute_includes output, token
     end
   end
 
@@ -39,7 +38,7 @@ class SetupTest < ActiveSupport::TestCase
   private
 
   def with_seed_environment(overrides)
-    values = { 'SEED_EMAIL' => 'SEED@example.test', 'SEED_CLIENT_NAME' => 'Seed client' }.merge(overrides)
+    values = { 'SEED_EMAIL' => 'SEED@example.test' }.merge(overrides)
     previous = values.keys.to_h { |key| [key, ENV[key]] }
     values.each { |key, value| ENV[key] = value }
     yield

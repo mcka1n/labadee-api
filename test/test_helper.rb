@@ -26,9 +26,7 @@ class ActiveSupport::TestCase
   end
 
   def create_user(email = 'person@example.test')
-    user = User.create!(email: email, password: 'test-password-42')
-    user.assign_fresh_token!
-    user
+    User.create!(email: email, password: 'test-password-42')
   end
 
   def create_event(user, attributes = {})
@@ -38,18 +36,18 @@ end
 
 class ApiTest < ActionDispatch::IntegrationTest
   setup do
-    @client = Client.create!(name: 'Test client')
     @user = create_user
   end
 
-  def api_path(path, credentials = {})
-    query = { key: @client.key, token: @user.token }.merge(credentials)
-    path + '?' + Rack::Utils.build_query(query)
+  def api_headers(token = @user.token)
+    headers = { 'ACCEPT' => 'application/json' }
+    headers['HTTP_AUTHORIZATION'] = "Bearer #{token}" if token
+    headers
   end
 
   def json_request(method, path, payload, credentials = {})
-    public_send(method, api_path(path, credentials), params: payload.to_json,
-      headers: { 'CONTENT_TYPE' => 'application/json', 'ACCEPT' => 'application/json' })
+    public_send(method, path, params: payload.to_json,
+      headers: api_headers(credentials.fetch(:token, @user.token)).merge('CONTENT_TYPE' => 'application/json'))
   end
 
   def json

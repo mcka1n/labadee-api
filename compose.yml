@@ -11,7 +11,6 @@ services:
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?Run bin/configure first to create local credentials}
       SEED_EMAIL: ${SEED_EMAIL:-developer@example.test}
       SEED_PASSWORD: ${SEED_PASSWORD:-}
-      SEED_CLIENT_NAME: ${SEED_CLIENT_NAME:-local-development}
     depends_on:
       mongo:
         condition: service_healthy
