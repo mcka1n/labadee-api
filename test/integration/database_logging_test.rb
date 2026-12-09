@@ -11,9 +11,8 @@ class DatabaseLoggingTest < ApiTest
     Mongo::Logger.logger = capture_logger
     Mongoid.logger = capture_logger
 
-    get api_path('/v1/events')
+    get '/v1/events', headers: api_headers
     assert_response 200
-    refute_includes output.string, @client.key
     refute_includes output.string, @user.token
   ensure
     Mongo::Logger.logger = previous_driver

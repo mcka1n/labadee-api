@@ -8,7 +8,7 @@ class SecurityTest < ApiTest
     json_request :put, path, { event: { name: 'Stolen event' } }, token: other.token
     assert_json_response 403
     assert_equal 'Beach gathering', event.reload.name
-    delete api_path(path, token: other.token)
+    delete path, headers: api_headers(other.token)
     assert_json_response 403
     assert Event.where(id: event.id).exists?
   end
@@ -38,13 +38,13 @@ class SecurityTest < ApiTest
   test 'missing and malformed event ids return consistent JSON errors' do
     [BSON::ObjectId.new.to_s, 'not-an-id'].each do |id|
       path = '/v1/events/' + id
-      get api_path(path)
+      get path, headers: api_headers
       assert_json_response 404
       assert_equal({}, json)
       json_request :put, path, event: { name: 'Missing' }
       assert_json_response 404
       assert_equal({}, json)
-      delete api_path(path)
+      delete path, headers: api_headers
       assert_json_response 404
       json_request :post, path + '/attendees', {}
       assert_json_response 404
@@ -56,22 +56,24 @@ class SecurityTest < ApiTest
     event = create_event(@user)
     other_event = create_event(@user, name: 'Other event')
     attendee = Attendee.create!(event: event, user: @user)
-    get api_path('/v1/events/' + other_event.id.to_s + '/attendees/' + attendee.id.to_s)
+    get '/v1/events/' + other_event.id.to_s + '/attendees/' + attendee.id.to_s, headers: api_headers
     assert_json_response 404
     assert_equal({}, json)
-    get api_path('/v1/events/' + event.id.to_s + '/attendees/not-an-id')
+    get '/v1/events/' + event.id.to_s + '/attendees/not-an-id', headers: api_headers
     assert_json_response 404
   end
 
-  test 'structured credential values cannot become MongoDB selectors' do
-    get '/v1/events', params: { key: { '$ne' => 'missing' }, token: @user.token }
+  test 'query and body credentials cannot authenticate or become MongoDB selectors' do
+    [{ key: { '$ne' => 'missing' }, token: @user.token },
+     { key: 'legacy-client-key', token: { '$ne' => 'missing' } },
+     { token: [@user.token] }].each do |credentials|
+      get '/v1/events', params: credentials
+      assert_json_response 401
+      assert_equal({ 'message' => 'Invalid token' }, json)
+    end
+    json_request :post, '/v1/events', { token: @user.token, event: { name: 'Unauthorized' } }, token: nil
     assert_json_response 401
-    assert_equal({ 'message' => 'Invalid Client Key' }, json)
-    get '/v1/events', params: { key: @client.key, token: { '$ne' => 'missing' } }
-    assert_json_response 401
-    assert_equal({ 'message' => 'Invalid token' }, json)
-    get '/v1/events', params: { key: @client.key, token: [@user.token] }
-    assert_json_response 401
+    assert_equal 0, Event.count
   end
 
   test 'malformed login objects fail without querying using structured values' do
