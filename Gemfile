@@ -8,7 +8,7 @@ gem 'active_model_serializers', '0.10.16'
 gem 'geocoder', '1.8.6'
 gem 'rack', '~> 3.2'
 gem 'rack-cors', '3.0.0', require: 'rack/cors'
-gem 'puma', '8.1.3'
+gem 'puma', '8.2.1'
 
 group :development, :test do
   gem 'brakeman', '8.1.1', require: false
